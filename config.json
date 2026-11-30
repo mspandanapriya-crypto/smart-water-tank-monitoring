@@ -1,0 +1,31 @@
+{
+  "tank": {
+    "heightCm": 100,
+    "widthCm": 120,
+    "lengthCm": 80,
+    "radiusCm": 50,
+    "shape": "rectangular",
+    "capacityL": 960
+  },
+  "thresholds": {
+    "emptyPct": 5,
+    "lowPct": 25,
+    "highPct": 90,
+    "criticalHighPct": 98
+  },
+  "pump": {
+    "mode": "auto",
+    "dryRunProtection": true,
+    "refillAtEmpty": true,
+    "hysteresisPct": 5
+  },
+  "device": {
+    "token": "change-me-device-token",
+    "postIntervalMs": 5000,
+    "simulation": true
+  },
+  "alerts": {
+    "email": "",
+    "webhook": ""
+  }
+}

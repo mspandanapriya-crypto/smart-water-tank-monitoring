@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Smart Water Level Monitoring System — live IoT dashboard">
+  <title>AquaWatch | Smart Water Level Monitoring</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ---------------- Login ---------------- -->
+<div id="loginView" class="login-view">
+  <form id="loginForm" class="login-card">
+    <div class="login-brand">
+      <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 2.7S5.5 9.4 5.5 14.2a6.5 6.5 0 0 0 13 0C18.5 9.4 12 2.7 12 2.7Z"/><path d="M9 15.5a3 3 0 0 0 3 3"/>
+      </svg>
+      <div><h1>AquaWatch</h1><p>Smart Water Level Monitoring</p></div>
+    </div>
+    <h2>Sign in to dashboard</h2>
+    <label for="username">Username</label>
+    <input id="username" name="username" type="text" autocomplete="username" required autofocus>
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" required>
+    <button class="btn btn-primary btn-block" type="submit">Sign in</button>
+    <p id="loginError" class="form-error" hidden></p>
+    <p class="login-hint">Default: <code>admin</code> / <code>admin</code> — change with <code>ADMIN_USER</code> and <code>ADMIN_PASSWORD</code>.</p>
+  </form>
+</div>
+
+<!-- ---------------- App ---------------- -->
+<div id="appView" class="app" hidden>
+
+  <nav class="navbar">
+    <div class="brand">
+      <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 2.7S5.5 9.4 5.5 14.2a6.5 6.5 0 0 0 13 0C18.5 9.4 12 2.7 12 2.7Z"/><path d="M9 15.5a3 3 0 0 0 3 3"/>
+      </svg>
+      <div><strong>AquaWatch</strong><span>IoT Water Monitoring</span></div>
+    </div>
+
+    <div class="nav-links" role="tablist" aria-label="Dashboard sections">
+      <button class="nav-link active" data-section="overview" role="tab" aria-selected="true">Overview</button>
+      <button class="nav-link" data-section="history" role="tab" aria-selected="false">History</button>
+      <button class="nav-link" data-section="analytics" role="tab" aria-selected="false">Analytics</button>
+      <button class="nav-link" data-section="settings" role="tab" aria-selected="false">Settings</button>
+    </div>
+
+    <div class="nav-right">
+      <button id="soundToggle" class="btn btn-ghost sound-btn" type="button" aria-pressed="false">Sound off</button>
+      <span id="sourceBadge" class="source-badge source-badge--sim">SIMULATED DATA</span>
+      <button id="logoutBtn" class="btn btn-ghost" type="button">Sign out</button>
+    </div>
+  </nav>
+
+  <main class="container">
+    <!-- Overview -->
+    <section id="overviewSection" class="section">
+      <div class="page-head">
+        <div><h1>Tank overview</h1><p class="muted">Live monitoring, alerts and pump control</p></div>
+        <p class="updated">Last update <span id="lastUpdated">—</span></p>
+      </div>
+
+      <div id="simNotice" class="notice notice--amber" hidden>
+        <div><strong>Demo mode:</strong> readings below are simulated by the backend, not from a real ESP32 sensor.
+        Connect a device or turn simulation off in Settings.</div>
+        <div class="demo-actions">
+          <button id="emptyTankBtn" class="btn btn-small" type="button">Empty tank</button>
+          <button id="refillTankBtn" class="btn btn-small btn-primary" type="button">Refill / resume</button>
+        </div>
+      </div>
+
+      <div class="grid overview-grid">
+        <article class="card level-card">
+          <div class="card-title">
+            <span>Current water level</span>
+            <span id="statusBadge" class="status-badge">—</span>
+          </div>
+
+          <div class="level-visual">
+            <div class="gauge">
+              <svg viewBox="0 0 120 120" aria-hidden="true">
+                <circle class="gauge-track" cx="60" cy="60" r="52"></circle>
+                <circle id="gaugeProgress" class="gauge-progress" cx="60" cy="60" r="52"></circle>
+              </svg>
+              <div class="gauge-label">
+                <strong id="levelPct">--</strong><span>%</span>
+                <small id="levelState">waiting</small>
+              </div>
+            </div>
+
+            <div class="tank" id="tankShell" role="img" aria-label="Water tank fill level">
+              <span class="tank-mark" style="top:2%">100</span>
+              <span class="tank-mark" style="top:27%">75</span>
+              <span class="tank-mark" style="top:52%">50</span>
+              <span class="tank-mark" style="top:77%">25</span>
+              <span class="tank-mark" style="top:96%">0</span>
+              <div class="tank-inner"><div id="tankWater" class="tank-water" style="height:0%"></div></div>
+            </div>
+          </div>
+
+          <div class="mini-stats">
+            <div><span>Level</span><strong id="levelCm">— cm</strong></div>
+            <div><span>Distance</span><strong id="distanceCm">— cm</strong></div>
+            <div><span>Volume</span><strong id="volumeL">— L</strong></div>
+            <div><span>Capacity</span><strong id="capacityL">— L</strong></div>
+          </div>
+        </article>
+
+        <article class="card pump-card">
+          <div class="card-title"><span>Water pump</span><span id="pumpBadge" class="pump-badge pump-badge--off">OFF</span></div>
+          <p class="muted">Operating mode: <strong id="modeLabel">Auto</strong></p>
+          <p class="pump-hint" id="pumpHint">Auto mode starts the pump at the low threshold and stops it at the high threshold.</p>
+          <div class="pump-actions">
+            <button class="btn btn-primary" data-pump="on" type="button">Turn ON</button>
+            <button class="btn" data-pump="off" type="button">Turn OFF</button>
+            <button class="btn" data-pump="auto" type="button">Auto mode</button>
+          </div>
+          <div class="notice">Manual ON/OFF overrides automation until Auto mode is restored. Dry-run protection and the float switch always force the pump OFF.</div>
+        </article>
+
+        <article class="card sensor-card">
+          <div class="card-title"><span>Sensor &amp; device</span><span id="sensorBadge" class="status-badge">—</span></div>
+          <div class="sensor-line"><span>Connection</span><strong id="deviceState">Waiting for device</strong></div>
+          <div class="sensor-line"><span>Device IP</span><strong id="deviceIp">—</strong></div>
+          <div class="sensor-line"><span>Last seen</span><strong id="deviceSeen">—</strong></div>
+          <div class="sensor-line"><span>Uptime</span><strong id="deviceUptime">—</strong></div>
+          <div class="sensor-line"><span>Data source</span><strong id="dataSource">—</strong></div>
+        </article>
+
+        <article class="card alerts-card">
+          <div class="card-title"><span>Alerts &amp; notifications</span><span id="alertCount" class="count-badge">0</span></div>
+          <ul id="alertList" class="alert-list"><li class="alert alert--info">Waiting for readings…</li></ul>
+        </article>
+      </div>
+
+      <article class="card chart-card">
+        <div class="card-title"><span>Live water level</span><span class="muted">Recent readings (%)</span></div>
+        <canvas id="historyChart" height="280"></canvas>
+      </article>
+    </section>
+
+    <!-- History -->
+    <section id="historySection" class="section" hidden>
+      <div class="page-head">
+        <div><h1>Reading history</h1><p class="muted">Stored sensor readings with their data source</p></div>
+        <button id="downloadCsv" class="btn btn-primary" type="button">Download CSV report</button>
+      </div>
+      <article class="card table-card">
+        <table class="data-table">
+          <thead><tr><th>Time</th><th>Source</th><th>Level</th><th>Distance</th><th>Volume</th><th>Status</th><th>Pump</th></tr></thead>
+          <tbody id="historyBody"><tr><td colspan="7" class="muted">No readings yet.</td></tr></tbody>
+        </table>
+      </article>
+    </section>
+
+    <!-- Analytics -->
+    <section id="analyticsSection" class="section" hidden>
+      <div class="page-head"><div><h1>Water usage analytics</h1><p class="muted">Consumption and pump operating time from stored readings</p></div></div>
+      <div class="grid three-col">
+        <article class="card"><div class="card-title">Daily usage</div><canvas id="dailyChart" height="220"></canvas></article>
+        <article class="card"><div class="card-title">Weekly usage</div><canvas id="weeklyChart" height="220"></canvas></article>
+        <article class="card"><div class="card-title">Monthly usage</div><canvas id="monthlyChart" height="220"></canvas></article>
+      </div>
+      <div class="grid totals-grid">
+        <article class="card total-card"><span>Water used</span><strong id="totalUsed">— L</strong></article>
+        <article class="card total-card"><span>Water added</span><strong id="totalAdded">— L</strong></article>
+        <article class="card total-card"><span>Pump operating time</span><strong id="totalPump">— min</strong></article>
+      </div>
+    </section>
+
+    <!-- Settings -->
+    <section id="settingsSection" class="section" hidden>
+      <div class="page-head"><div><h1>Settings</h1><p class="muted">Tank geometry, alert limits and data source</p></div></div>
+      <form id="settingsForm" class="card settings-form">
+        <h3>Tank</h3>
+        <div class="form-grid">
+          <div class="field">
+            <label for="tankShape">Shape</label>
+            <select id="tankShape">
+              <option value="rectangular">Rectangular</option>
+              <option value="cylindrical">Cylindrical</option>
+            </select>
+          </div>
+          <div class="field"><label for="tankHeight">Height (cm)</label><input id="tankHeight" type="number" min="10" max="1000" step="1" required></div>
+          <div id="rectFields" class="field-row">
+            <div class="field"><label for="tankWidth">Width (cm)</label><input id="tankWidth" type="number" min="1" max="1000" step="1" required></div>
+            <div class="field"><label for="tankLength">Length (cm)</label><input id="tankLength" type="number" min="1" max="1000" step="1" required></div>
+          </div>
+          <div id="cylFields" class="field-row" hidden>
+            <div class="field"><label for="tankRadius">Radius (cm)</label><input id="tankRadius" type="number" min="1" max="1000" step="1" required></div>
+          </div>
+        </div>
+
+        <h3>Thresholds</h3>
+        <div class="form-grid four">
+          <div class="field"><label for="emptyPct">Empty ≤ (%)</label><input id="emptyPct" type="number" min="0" max="50" step="1" required></div>
+          <div class="field"><label for="lowPct">Low &lt; (%)</label><input id="lowPct" type="number" min="1" max="99" step="1" required></div>
+          <div class="field"><label for="highPct">High ≥ (%)</label><input id="highPct" type="number" min="2" max="100" step="1" required></div>
+          <div class="field"><label for="criticalHighPct">Overflow ≥ (%)</label><input id="criticalHighPct" type="number" min="3" max="100" step="1" required></div>
+        </div>
+
+        <h3>Device &amp; data source</h3>
+        <div class="form-grid">
+          <div class="field"><label for="deviceToken">Device token</label><input id="deviceToken" type="text" spellcheck="false"></div>
+          <div class="field"><label for="postInterval">Device post interval (ms)</label><input id="postInterval" type="number" min="500" max="60000" step="100"></div>
+        </div>
+        <h3>Pump behavior</h3>
+        <label class="check"><input id="refillAtEmpty" type="checkbox"> Auto-refill at 0% (pump ON when empty)</label>
+        <p class="muted">Leave enabled when the pump fills the tank. Turn off for dry-run protection if the pump draws from the tank. Sensor failure, the float switch and the 100% cutoff always force the pump OFF.</p>
+
+        <h3>Data source</h3>
+        <label class="check"><input id="forceSimulation" type="checkbox"> Force simulated data (demo mode)</label>
+        <p class="muted">When unchecked, simulation runs automatically only while no real ESP32 has been seen for 20 seconds.</p>
+
+        <div class="settings-actions">
+          <button class="btn btn-primary" type="submit">Save settings</button>
+          <span id="settingsResult" class="muted" hidden>Settings saved.</span>
+        </div>
+      </form>
+    </section>
+  </main>
+</div>
+
+<script src="script.js"></script>
+</body>
+</html>
